@@ -19,13 +19,14 @@
     { id: "rsc", name: "Royal Society of Chemistry", home: "https://pubs.rsc.org/", domains: ["pubs.rsc.org", "www.rsc.org", "shib.rsc.org", "sso.rsc.org"] },
     { id: "cnki", name: "CNKI / 中国知网", home: "https://www.cnki.net/", domains: ["cnki.net"] },
     { id: "taylor", name: "Taylor & Francis", home: "https://www.tandfonline.com/", domains: ["tandfonline.com"] },
-    { id: "jstor", name: "JSTOR", home: "https://www.jstor.org/", domains: ["jstor.org"] }
+    { id: "jstor", name: "JSTOR", home: "https://www.jstor.org/", domains: ["jstor.org"] },
+    { id: "iop", name: "IOPscience", home: "https://iopscience.iop.org/", exactHosts: true, domains: ["iopscience.iop.org", "myiopscience.iop.org", "ticket.iop.org"] }
   ]);
   const DISCOVERY_HOSTS = ["ds.carsi.edu.cn", "service.seamlessaccess.org"];
   const STATIC_AUTH_ORIGINS = DISCOVERY_HOSTS.map((host) => `https://${host}`);
   const PROVIDER_AUTH_HOSTS = ["auth.elsevier.com", "id.elsevier.com", "access.clarivate.com", "login.clarivate.com",
     "idp.springer.com", "auth.springernature.com", "wayf.springernature.com", "fsso.springer.com", "sp.nature.com", "secure.nature.com", "idp.nature.com", "login.wiley.com",
-    "shib.rsc.org", "sso.rsc.org", "shib.sso.rsc.org", "fsso.cnki.net"];
+    "shib.rsc.org", "sso.rsc.org", "shib.sso.rsc.org", "fsso.cnki.net", "myiopscience.iop.org", "ticket.iop.org"];
 
   function parseUrl(value) {
     try {
@@ -40,7 +41,7 @@
 
   function providerFor(value) {
     const url = parseUrl(value);
-    return url ? PROVIDERS.find((provider) => provider.domains.some((domain) => domainMatches(url.hostname, domain))) || null : null;
+    return url ? PROVIDERS.find((provider) => provider.domains.some((domain) => provider.exactHosts ? url.hostname === domain : domainMatches(url.hostname, domain))) || null : null;
   }
 
   function isResearchPage(value) {

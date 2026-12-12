@@ -57,14 +57,15 @@
     const view = current;
     if (!view?.ready || pending) return;
     byId("save-pack-settings").disabled = true;
+    feedback("Saving institution settings…");
     try {
       const config = await new Promise((resolve, reject) => {
         pending = { resolve, reject, timer: setTimeout(() => { pending = null; reject(new Error("The institution setup did not respond.")); }, 10000) };
         view.frame.contentWindow.postMessage({ type: "pack-settings:collect", nonce: view.nonce }, "*");
       });
       if (current !== view) return;
-      await command({ type: "pack:configure-save", profileId: view.reply.pack.id, digest: view.reply.pack.adapter.digest, revision: view.reply.revision, config });
-      view.reply.revision = JSON.stringify(config);
+      const saved = await command({ type: "pack:configure-save", profileId: view.reply.pack.id, digest: view.reply.pack.adapter.digest, revision: view.reply.revision, config });
+      view.reply.revision = saved.revision;
       feedback("Institution settings saved on this browser.");
     } catch (error) { if (current === view) feedback(error.message); }
     finally { if (current === view) byId("save-pack-settings").disabled = false; }

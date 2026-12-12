@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "in-stitution",
-  "version": "0.11.2",
+  "version": "0.13.0",
   "description": "Institutional sign-in for research sites, with configurable university profiles and shared provider adapters.",
   "minimum_chrome_version": "135",
   "permissions": [
@@ -58,6 +58,9 @@
         "https://*.cnki.net/*",
         "https://*.tandfonline.com/*",
         "https://*.jstor.org/*",
+        "https://iopscience.iop.org/*",
+        "https://myiopscience.iop.org/*",
+        "https://ticket.iop.org/*",
         "https://ds.carsi.edu.cn/*",
         "https://service.seamlessaccess.org/*",
         "https://wayf.springernature.com/*",

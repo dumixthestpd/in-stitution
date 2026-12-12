@@ -39,6 +39,7 @@ const flags = ['--headless=new', '--no-first-run', '--no-default-browser-check',
   '--disable-component-update', '--disable-sync', '--disable-gpu', '--disable-software-rasterizer',
   '--in-process-gpu', '--enable-unsafe-extension-debugging', '--remote-debugging-pipe', `--ignore-certificate-errors-spki-list=${loopbackSpki}`, `--user-data-dir=${profile}`, 'about:blank'];
 if (process.argv.includes('--no-sandbox')) flags.unshift('--no-sandbox');
+if (process.argv.includes('--research-only')) flags.splice(flags.length - 1, 0, '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1');
 const browser = spawn(browserPath, flags, { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'], windowsHide: true });
 let stderr = '';
 browser.stderr.on('data', (chunk) => { stderr = (stderr + chunk).slice(-3000); });
@@ -147,6 +148,7 @@ async function main() {
   console.log(`Browser: ${version.product}`);
   let passed = 0;
   async function run(name, fn) {
+    if (process.argv.includes('--research-only') && !/unpacked extension|research coordinator/.test(name)) return;
     if (process.argv.includes('--pack-only') && !/unpacked extension|institution packs/.test(name)) return;
     if (process.argv.includes('--actual-only') && !/actual|unpacked|compatibility/.test(name)) return;
     await fn(); passed++; console.log(`PASS ${name}`);
@@ -377,6 +379,18 @@ async function main() {
     await p.close();
   });
 
+  await run('compatibility IOP institutional controls avoid the personal account form', async () => {
+    const p = await page('https://iopscience.iop.org/', {
+      '/': '<button onclick="document.querySelector(\'#menu\').hidden=false">Login</button><div id="menu" hidden><a href="https://myiopscience.iop.org/signin">Athens / Institution login</a></div>',
+      'https://myiopscience.iop.org/signin': '<form action="https://myiopscience.iop.org/personal"><input name="email" type="email"><input name="password" type="password"><button type="submit">Log in</button></form><a href="https://ds.carsi.edu.cn/login/index.html">Login via OpenAthens/Shibboleth</a>',
+      'https://ds.carsi.edu.cn/login/index.html': carsiHtml,
+      [casUrl]: casHtml()
+    }, { browserOnly: true });
+    await until(p.session, `location.hostname==='cas.fixture.edu' && document.querySelector('[name=password]')?.value==='fixture-only-password'`, 'IOP institutional controls reach the approved fixture CAS instead of the personal form');
+    assert.equal(await evaluate(p.session, 'window.submits'), 0);
+    await p.close();
+  });
+
   // Render the actual popup assets with a fixture-only extension API.
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
@@ -396,7 +410,7 @@ async function main() {
   fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
   fs.writeFileSync(path.join(root, 'docs/popup-preview.png'), Buffer.from(screenshot.data, 'base64'));
   await evaluate(sessionId, 'document.querySelector("#preferences").open=true;document.querySelector(".providers").open=true');
-  assert.equal(await evaluate(sessionId, 'document.querySelectorAll("#provider-list a").length'), 10);
+  assert.equal(await evaluate(sessionId, 'document.querySelectorAll("#provider-list a").length'), coreModule.PROVIDERS.length);
   assert.equal(await evaluate(sessionId, 'document.body.scrollWidth'), 390);
   assert.equal(await evaluate(sessionId, 'document.querySelectorAll("#reference-manager option").length'), 3);
   await evaluate(sessionId, 'document.querySelector("#reference-manager").value="endnote";document.querySelector("#reference-manager").dispatchEvent(new Event("change"))');
@@ -455,6 +469,68 @@ async function main() {
     await p.close();
   });
 
+  if (process.argv.includes('--research-only')) await run('research coordinator hands extension login to native InstSci capture in the same browser', async () => {
+    const python = process.env.INSTITUTION_INSTSCI_PYTHON;
+    assert.ok(python, 'Set INSTITUTION_INSTSCI_PYTHON to the pinned InstSci environment; see npm run research:setup.');
+    const { spawnSync } = require('node:child_process');
+    const pdf = spawnSync(python, ['-c', 'import fitz,base64; d=fitz.open(); [d.new_page().insert_textbox(fitz.Rect(40,40,550,790), "IOP coordination fixture 10.1088/fixture Page " + str(i) + "\\n" + "This fictional article verifies browser-local capture and identity. " * 35, fontsize=10) for i in range(12)]; print(base64.b64encode(d.tobytes()).decode())'], { encoding: 'utf8', windowsHide: true });
+    assert.equal(pdf.status, 0, 'Generate a public fake-article PDF through the installed PDF library.');
+    assert.ok(Buffer.from(pdf.stdout.trim(), 'base64').length > 5000, 'Use a multi-page article that satisfies upstream PDF byte validation.');
+    const doi = '10.1088/fixture';
+    const source = 'https://iopscience.iop.org/article/' + doi;
+    const final = source + '?authenticated=1';
+    const expected = require('../extension/routes.js').plan(source, coreModule.createFlow(source, Date.now(), 'fixture', fixtureInstitution)).url;
+    await evaluate(actualWorkerSession, `chrome.storage.local.set({'settings:fixture-u':{autoSubmit:true,autoStart:false}})`);
+    const article = '<meta name="citation_doi" content="10.1088/fixture"><meta name="citation_pdf_url" content="https://iopscience.iop.org/article/10.1088/fixture/pdf"><title>IOP coordination fixture</title><h1>IOP coordination fixture</h1><a href="/article/10.1088/fixture/pdf">Download PDF</a>';
+    const p = await page(source, {
+      [source]: article,
+      [expected]: `<script>location.replace(${JSON.stringify(casUrl)})</script>`,
+      [casUrl]: casHtml().replace('window.submits++', `window.submits++;location.replace(${JSON.stringify(final)})`),
+      [final]: article,
+      [source + '/pdf']: { type: 'application/pdf', body: Buffer.from(pdf.stdout.trim(), 'base64') }
+    }, { realExtension: true });
+    const tabId = await evaluate(actualWorkerSession, '(async()=>{const tabs=await chrome.tabs.query({});return tabs.sort((a,b)=>b.id-a.id)[0].id})()');
+    const fixtureRequests = [];
+    const fixtureHandler = handlers.get(p.session + ':Fetch.requestPaused');
+    handlers.set(p.session + ':Fetch.requestPaused', request => { fixtureRequests.push(new URL(request.request.url).pathname); fixtureHandler(request); });
+    const targetId = (await send('Target.getTargetInfo', {}, p.session)).targetInfo.targetId;
+    const [port, route] = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').trim().split(/\r?\n/);
+    const endpoint = `ws://127.0.0.1:${port}${route}`;
+    const browserId = createHash('sha256').update(endpoint).digest('hex');
+    const { createBrowserCoordinator } = require('../mcp/browser.cjs');
+    const { createInstSciClient } = require('../mcp/retrieval.cjs');
+    const { createResearchCoordinator } = require('../mcp/research.cjs');
+    const localBrowser = createBrowserCoordinator({ endpoint });
+    const directory = path.join(profile, 'research');
+    // Only initial navigation is fixture-provided. Start/status/stop use the
+    // actual installed extension; capture uses real pinned InstSci/Playwright.
+    const research = createResearchCoordinator({ directory,
+      browser: { ...localBrowser, open: async () => ({ doi, tabId, targetId, browserId }) },
+      client: createInstSciClient({ python, directory }) });
+    try {
+      await research.call('research_open', { doi });
+      await until(p.session, `location.href===${JSON.stringify(final)}`, 'coordinator-started institutional login returns to the article');
+      let state;
+      for (let attempt = 0; attempt < 20; attempt++) {
+        state = await research.call('research_status', { doi });
+        if (state.status === 'ready_for_capture') break;
+        await delay(100);
+      }
+      assert.equal(state.status, 'ready_for_capture');
+      const result = await research.call('research_retrieve', { doi, access: 'institutional' });
+      if (result.status !== 'retrieved') console.log(JSON.stringify({ fixtureRequests, page: await evaluate(p.session, '({path:location.pathname,type:document.contentType,title:document.title})') }));
+      assert.equal(result.status, 'retrieved', JSON.stringify(result));
+      assert.equal(result.source, 'InstSci');
+      assert.ok(result.textLength > 1000);
+      assert.ok(fs.existsSync(result.pdfPath));
+      assert.equal(fixtureRequests.filter(value => value.endsWith('/pdf')).length, 1, 'Same-origin capture skips viewer clicks and redundant PDF requests.');
+      assert.match((await research.call('research_read', { doi, limit: 200 })).text, /10\.1088\/fixture/);
+      assert.equal((await research.call('research_retrieve', { doi: '10.1088/another-fixture' })).status, 'cooldown');
+      assert.equal((await research.call('research_stop', { doi })).status, 'stopped');
+    } finally { await research.close(); await p.close(); }
+    assert.ok((await send('Browser.getVersion')).product, 'Coordinator detaches without closing the browser.');
+  });
+
   await run('actual worker skips CNKI menus and institution directory with one direct route', async () => {
     const p = await page('https://www.cnki.net/', {
       '/': '<p>CNKI entry page without institution controls</p>',
@@ -508,7 +584,8 @@ async function main() {
       ['https://www.scopus.com/pages/home', 'https://auth.elsevier.com/ShibAuth/institutionLogin', 'elsevier:sp-init'],
       ['https://pubs.acs.org/', 'https://pubs.acs.org/Shibboleth.sso/Login', 'acs:sp-init'],
       ['https://www.tandfonline.com/', 'https://www.tandfonline.com/action/ssostart', 'taylor:sp-init'],
-      ['https://pubs.rsc.org/', 'https://pubs.rsc.org/FederatedAccess/FederatedLogin', 'rsc:broker-init']
+      ['https://pubs.rsc.org/', 'https://pubs.rsc.org/FederatedAccess/FederatedLogin', 'rsc:broker-init'],
+      ['https://iopscience.iop.org/article/10.1088/fixture?view=full', 'https://myiopscience.iop.org/signin', 'iop:wayfless']
     ]) {
       const expected = require('../extension/routes.js').plan(source, require('../extension/core.js').createFlow(source, Date.now(), 'fixture', fixtureInstitution)).url;
       const p = await page(source, {
@@ -521,6 +598,28 @@ async function main() {
       assert.equal(routed, true);
       await p.close();
     }
+  });
+
+  await run('actual IOP article journey retains broker state and returns without a second login', async () => {
+    const source = 'https://iopscience.iop.org/article/10.1088/fixture?view=full';
+    const expected = require('../extension/routes.js').plan(source, coreModule.createFlow(source, Date.now(), 'fixture', fixtureInstitution)).url;
+    const broker = 'https://myiopscience.iop.org/signin?state=fixture-return';
+    const ticket = 'https://ticket.iop.org/inst_login?ticket=fixture-return';
+    const p = await page(source, {
+      [source]: '<p>IOP article without login controls</p>',
+      [expected]: `<script>location.replace(${JSON.stringify(casUrl)})</script>`,
+      [casUrl]: casHtml().replace('window.submits++', `window.submits++;location.replace(${JSON.stringify(broker)})`),
+      [broker]: `<p>Completing publisher authentication</p><script>setTimeout(()=>location.replace(${JSON.stringify(ticket)}),1500)</script>`,
+      [ticket]: `<p>Completing publisher ticket</p><script>setTimeout(()=>location.replace(${JSON.stringify(source)}),1500)</script>`
+    }, { realExtension: true });
+    await until(p.session, `location.href===${JSON.stringify(broker)}`, 'IOP CAS submits and reaches the account broker');
+    const active = `(async()=>Object.values(await chrome.storage.session.get(null)).some(f=>f.providerId==='iop'&&f.active&&f.visitedIdentity))()`;
+    assert.equal(await evaluate(actualWorkerSession, active), true);
+    await until(p.session, `location.href===${JSON.stringify(ticket)}`, 'IOP account broker reaches ticket completion');
+    assert.equal(await evaluate(actualWorkerSession, active), true);
+    await until(p.session, `location.href===${JSON.stringify(source)}`, 'IOP returns to the original article and query');
+    await until(actualWorkerSession, `(async()=>Object.values(await chrome.storage.session.get(null)).some(f=>f.providerId==='iop'&&!f.active&&f.visitedIdentity&&f.routeAttempts?.length===1))()`, 'IOP completes without repeating the login route');
+    await p.close();
   });
 
   await run('actual worker routes discovery parameters added after SPA initialization', async () => {
@@ -675,6 +774,8 @@ async function main() {
     assert.equal(configResult.result.value, true);
     await evaluate(manager, 'document.querySelector("#save-pack-settings").click()');
     await until(manager, 'document.querySelector("#settings-feedback").textContent.includes("settings saved")', 'pack-defined configuration is saved without a core field schema');
+    await evaluate(manager, 'document.querySelector("#save-pack-settings").click()');
+    await until(manager, '!document.querySelector("#save-pack-settings").disabled && document.querySelector("#settings-feedback").textContent.includes("settings saved")', 'a second save uses the worker-confirmed stored revision');
     assert.equal(await evaluate(manager, `(()=>{try{return !!document.querySelector('iframe').contentDocument}catch{return false}})()`), false);
     assert.equal(await evaluate(actualWorkerSession, `(async()=>{const reply=await handle({type:'pack:export',profileId:'custom-university'},{url:chrome.runtime.getURL('packs.html'),frameId:0});return JSON.stringify(reply).includes('fixture-private')})()`), false);
     const idle = await page('https://login.example.edu/portal/start', { '/portal/start': '<button data-action="campus-account" onclick="window.unexpectedClick=true">Campus account</button>' }, { realExtension: true });

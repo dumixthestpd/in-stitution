@@ -22,7 +22,7 @@ for (const size of [16, 32, 48, 128]) {
   assert.equal(bytes.readUInt32BE(20), size);
 }
 for (const size of [16, 32]) assert.equal(manifest.action.default_icon?.[size], manifest.icons[size]);
-const scripts = [manifest.background.service_worker, ...manifest.content_scripts.flatMap((item) => item.js), 'popup.js', 'pack-manager.js', 'pack-runtime.js', 'pack-frame.js', 'pack-archive.js', 'pack-settings.js', 'pack-settings-frame.js'];
+const scripts = [manifest.background.service_worker, ...manifest.content_scripts.flatMap((item) => item.js), 'popup.js', 'research.js', 'pack-manager.js', 'pack-runtime.js', 'pack-frame.js', 'pack-archive.js', 'pack-settings.js', 'pack-settings-frame.js'];
 assert.equal(manifest.options_ui.page, 'packs.html');
 assert.equal(manifest.options_ui.open_in_tab, true);
 const workerSource = fs.readFileSync(path.join(extension, manifest.background.service_worker), 'utf8');
@@ -32,7 +32,7 @@ for (const call of workerSource.matchAll(/importScripts\(([^)]+)\)/g)) {
 for (const file of new Set(scripts)) new vm.Script(fs.readFileSync(path.join(extension, file), 'utf8'), { filename: file });
 for (const file of fs.readdirSync(path.join(root, 'mcp')).filter(file => file.endsWith('.cjs'))) new vm.Script(fs.readFileSync(path.join(root, 'mcp', file), 'utf8'), { filename: `mcp/${file}` });
 const html = fs.readFileSync(path.join(extension, manifest.action.default_popup), 'utf8');
-for (const page of [html, fs.readFileSync(path.join(extension, manifest.options_ui.page), 'utf8')]) {
+for (const page of [html, fs.readFileSync(path.join(extension, 'research.html'), 'utf8'), fs.readFileSync(path.join(extension, manifest.options_ui.page), 'utf8')]) {
   for (const match of page.matchAll(/(?:src|href)="([^"]+)"/g)) assert.ok(fs.existsSync(path.join(extension, match[1])), match[1]);
   assert.ok(!/<script[^>]*>\s*[^<\s]/.test(page), 'No inline extension-page scripts');
 }

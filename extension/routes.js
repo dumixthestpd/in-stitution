@@ -23,6 +23,13 @@
     // content/entry pages qualify; never replace an existing broker transaction.
     const hasTransaction = [...source.searchParams.keys()].some((key) => /^(?:SAMLRequest|SAMLResponse|RelayState|SAMLDS|idp|entityID|return|returnUrl|redirect_uri|code|state|ticket)$/i.test(key));
     if (core.isResearchPage(value) && !hasTransaction) {
+      // IOP's published WAYFless entry accepts an institution EntityID and
+      // research target. Do not rewrite account pages or active broker state.
+      if (provider.id === "iop" && source.hostname === "iopscience.iop.org" &&
+        (source.pathname === "/" || /^\/(?:article|book|journal)(?:\/|$)/.test(source.pathname)) &&
+        ![...source.searchParams.keys()].some((key) => /^(?:entity|target|origin)$/i.test(key))) {
+        return navigation("iop:wayfless", "https://myiopscience.iop.org/signin", { origin: "deeplink", entity: entityId, target: source.href });
+      }
       if (provider.id === "springer" && ["link.springer.com", "link.springernature.com"].includes(source.hostname)) {
         return navigation("springer:sp-init", "https://fsso.springer.com/federation/init", { entityId, returnUrl: source.href });
       }

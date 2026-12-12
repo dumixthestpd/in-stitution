@@ -1,6 +1,6 @@
 {
   "name": "in-stitution",
-  "version": "0.11.2",
+  "version": "0.13.0",
   "private": true,
   "description": "Configurable institutional sign-in framework for research publishers",
   "scripts": {
@@ -12,7 +12,10 @@
     "package": "node scripts/package.cjs",
     "test:institutions": "node scripts/test-institutions.cjs",
     "release:projects": "node scripts/release-projects.cjs",
-    "package:setup": "node scripts/package-setup.cjs"
+    "package:setup": "node scripts/package-setup.cjs",
+    "research:setup": "node scripts/research-setup.cjs",
+    "research:mcp": "node mcp/research-server.cjs",
+    "test:research:browser": "node scripts/browser-test.cjs --research-only"
   },
   "engines": {
     "node": ">=22"

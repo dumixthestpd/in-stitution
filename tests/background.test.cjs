@@ -10,13 +10,21 @@ const managers = require('../extension/integrations/reference-managers.js');
 const packs = require('../extension/packs.js');
 const adapterHost = require('../extension/adapter-host.js');
 
-function harness(initial = {}) {
+function harness(initial = {}, options = {}) {
+  const copy = value => {
+    const cloned = structuredClone(value);
+    if (!options.reorderStorageKeys) return cloned;
+    const sorted = item => item && typeof item === 'object'
+      ? Array.isArray(item) ? item.map(sorted) : Object.fromEntries(Object.keys(item).sort().map(key => [key, sorted(item[key])]))
+      : item;
+    return sorted(cloned);
+  };
   const data = { local: { institutions: { selectedId: institution.id, profiles: [institution] }, ...initial }, session: {} };
   const access = {};
   const events = {};
   const area = (name) => ({
     async get(key) { return key ? { [key]: structuredClone(data[name][key]) } : structuredClone(data[name]); },
-    async set(value) { Object.assign(data[name], structuredClone(value)); },
+    async set(value) { Object.assign(data[name], copy(value)); },
     async remove(key) { delete data[name][key]; },
     async setAccessLevel(value) { access[name] = value.accessLevel; }
   });
@@ -27,7 +35,7 @@ function harness(initial = {}) {
   const routing = { current: true, fail: false };
   const chrome = {
     storage: { local: area('local'), session: area('session') },
-    runtime: { getURL: (file) => `chrome-extension://test/${file}`, onMessage: { addListener(fn) { events.message = fn; } }, onUserScriptMessage: { addListener(fn) { events.userMessage = fn; } } },
+    runtime: { id: 'test', getURL: (file) => `chrome-extension://test/${file}`, onMessage: { addListener(fn) { events.message = fn; } }, onUserScriptMessage: { addListener(fn) { events.userMessage = fn; } } },
     tabs: { async get(id) { return { ...tabs.get(id) }; },
       async update(id, change) { if (routing.fail) throw new Error('Fixture navigation failure'); navigations.push({ id, ...change }); },
       async sendMessage(id, message) { if (message?.type === 'page:describe') return { url: 'https://pubs.rsc.org/' }; if (message?.type === 'page:route-check') return { active: routing.current, url: tabs.get(id)?.url }; },
@@ -46,6 +54,24 @@ function harness(initial = {}) {
 }
 
 const casUrl = 'https://cas.fixture.edu/cas/login?service=' + encodeURIComponent('https://idp.fixture.edu/idp/Authn/External');
+
+test('research control page exposes only start, stop and sanitized flow state', async () => {
+  const h = harness();
+  const sender = { id: 'test', url: 'chrome-extension://test/research.html', frameId: 0, tab: { id: 90 } };
+  await h.send({ type: 'credentials:save', username: 'fixture-user', password: 'fixture-private-password' });
+  assert.equal((await h.send({ type: 'flow:start', tabId: 1 }, sender)).ok, true);
+  const state = await h.send({ type: 'popup:state', tabId: 1 }, sender);
+  assert.equal(state.institution.id, institution.id);
+  assert.equal(state.flow.active, true);
+  assert.equal(state.profile, undefined);
+  assert.equal(state.profiles, undefined);
+  assert.equal(state.hasCredentials, undefined);
+  assert.equal(JSON.stringify(state).includes('fixture-private-password'), false);
+  for (const type of ['credentials:save', 'credentials:clear', 'pack:configure', 'settings:save', 'profile:save']) assert.equal((await h.send({ type, tabId: 1 }, sender)).ok, false, type);
+  assert.equal((await h.send({ type: 'flow:stop', tabId: 1 }, sender)).ok, true);
+  assert.equal((await h.send({ type: 'popup:state', tabId: 1 }, sender)).flow.userStopped, true);
+  for (const invalid of [{ ...sender, id: 'other' }, { ...sender, frameId: 1 }, { ...sender, url: sender.url + '?spoof=1' }]) assert.equal((await h.send({ type: 'flow:start', tabId: 1 }, invalid)).ok, false);
+});
 
 test('restricts storage and never exposes saved credentials through state or to publishers', async () => {
   const h = harness();
@@ -497,6 +523,24 @@ test('imported messages cannot read the vault, navigate outside scope or act aft
   assert.equal((await h.send({ type: 'pack:install', pack: broken, snapshot: update.snapshot }, packPage)).ok, false);
   assert.equal(h.data.local.institutionPacks[0].adapter.digest, pack.adapter.digest);
   assert.equal(h.data.local[`credentials:${institution.id}`].password, 'private-fixture-only');
+});
+
+test('pack settings return the persisted revision so repeated saves survive storage key reordering', async () => {
+  const h = harness({}, { reorderStorageKeys: true });
+  enableMockCodeRuntime(h);
+  const pack = await executableFixture();
+  const preview = await h.send({ type: 'pack:preview', pack }, packPage);
+  assert.equal((await h.send({ type: 'pack:install', pack, snapshot: preview.snapshot }, packPage)).ok, true);
+  const view = await h.send({ type: 'pack:configure', profileId: pack.id }, packPage);
+  const save = { type: 'pack:configure-save', profileId: pack.id, digest: pack.adapter.digest, revision: view.revision, config: { realm: 'research', automatic: false } };
+  const first = await h.send(save, packPage);
+  assert.equal(first.ok, true);
+  assert.equal(first.revision, JSON.stringify(h.data.local[`packData:${pack.id}`].config));
+  assert.notEqual(first.revision, JSON.stringify(save.config), 'the browser may normalize object property order');
+  const second = await h.send({ ...save, revision: first.revision, config: { realm: 'research', automatic: true } }, packPage);
+  assert.equal(second.ok, true);
+  assert.equal(h.data.local[`packData:${pack.id}`].config.automatic, true);
+  assert.equal((await h.send(save, packPage)).ok, false, 'genuinely stale editors remain rejected');
 });
 
 test('API 2 packs own configuration, persistent state and completion beyond the discovery budget', async () => {

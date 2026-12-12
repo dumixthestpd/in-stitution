@@ -16,12 +16,12 @@ The release command produces:
 
 ```text
 dist/releases/
-  in-stitution-0.11.2/
-    in-stitution-0.11.2.zip
-    in-stitution-0.11.2-source.zip
-  sustech-in-1.1.0/
-    sustech-in-1.1.0.instpack
-    sustech-in-1.1.0-source.zip
+  in-stitution-0.13.0/
+    in-stitution-0.13.0.zip
+    in-stitution-0.13.0-source.zip
+  sustech-in-1.2.0/
+    sustech-in-1.2.0.instpack
+    sustech-in-1.2.0-source.zip
   projects.json
 ```
 

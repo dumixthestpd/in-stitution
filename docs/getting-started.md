@@ -1,10 +1,10 @@
 # Set up in-stitution
 
-Version 0.11.2 is a developer preview for Chrome 135+. Verify institutional access on one publisher page before enabling automatic sign-in. An installed pack does not establish that a university or subscription has been tested.
+Version 0.13.0 is a developer preview for Chrome 135+. Verify institutional access on one publisher page before enabling automatic sign-in. An installed pack does not establish that a university or subscription has been tested.
 
 ## Install
 
-1. Extract `in-stitution-0.11.2.zip` into a permanent folder with `manifest.json` directly inside it. Alternatively, use this repository's `extension/` folder.
+1. Extract `in-stitution-0.13.0.zip` into a permanent folder with `manifest.json` directly inside it. Alternatively, use this repository's `extension/` folder.
 2. Open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, choose **Load unpacked**, and select that folder. Keep it in place; unpacked updates are manual.
 3. Install Zotero Connector or EndNote Click separately from its official source. Start Zotero Desktop if using Zotero. Neither manager is bundled with in-stitution.
 4. Open a supported research page and the in-stitution popup. Choose **Save articles with**. This changes guidance; it does not remotely save an article.

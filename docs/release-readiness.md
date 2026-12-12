@@ -1,10 +1,14 @@
-# v0.11.2 release assessment
+# v0.13.0 release assessment
 
-Assessed 2026-11-01: **suitable for a public experimental developer preview; not ready to advertise universal institutional support or a finished consumer/store release.** Core and institution integrations publish separately.
+Assessed 2026-12-12: **suitable for a public experimental developer preview; not ready to advertise universal institutional support or a finished consumer/store release.** Core and institution integrations publish separately.
+
+The optional [InstSci coordinator](research-coordinator.md) has a real MCP search/OA retrieval/read/cooldown check and a separate fake-account browser login/capture fixture. It requires its pinned Python SDK, the updated extension and an authorized debugging browser. Shared scheduling/cancellation do not establish every publisher's native capture or live subscription entitlement. It does not write to native reference libraries.
+
+IOPscience is newly supported through its published direct institutional entry. An existing-profile live test completed automatic institution sign-in and captured a matching publisher PDF, as did a Nature article. Clean-session off-campus authentication remains unverified for the current pack. Its installed-extension article return is also tested with a fictional institution. No second real university is certified by this addition.
 
 ## Evidence
 
-- Core and institution Node tests, manifest/boundary validation and independent packaging are checked. The latest browser verification passed 12 targeted installed-extension checks, including real loopback HTTPS cookie/redirect behavior. The full combined browser run passed its DOM/popup fixtures but stalled entering the extension stage; it is not an uninterrupted suite pass. An imported fictional non-CAS adapter exercises custom setup, account choices, background HTTP, persistent state, child frames and completion. Fixtures establish extensibility, not live support for another university.
+- All 97 core and nine institution Node tests, manifest/boundary validation and independent packaging passed. Before the settings-save correction, browser verification passed 14 targeted installed-extension checks and three optional research-coordinator checks. Current headless pack reruns stalled before the changed save check during login continuation or with a Chrome graphics-context failure; two consecutive settings saves passed in real Chrome. No new uninterrupted combined-suite pass is claimed. An imported fictional non-CAS adapter exercises custom setup, account choices, background HTTP, persistent state, child frames and completion. Fixtures establish extensibility, not live support for another university.
 - Packaging includes runtime files, the license and no institution implementation or preset. Independent source-pack folders, tests, documentation, MCP, local credentials and browser profiles are excluded. Institution developers build their own `.instpack` archives separately.
 - Live university results remain with the institution project’s historical live report in the shared checkout. A second real university has not been verified.
 - Zotero connectivity, article recognition and read-only library search were checked. Joint reference-plus-PDF capture remains unverified. EndNote Click's capture/export workflow is unverified; it is disabled in the development profile.
@@ -29,6 +33,6 @@ Provider adapters, institution libraries and profiles are separate. A library ca
 - The shared profile's entity-ID field and direct-routing model still require HTTPS. A custom executable pack can leave that field empty and carry a different protocol identifier, tenant model or flow in its own code/resources. Real SAML identifiers can be other URIs, including URNs ([Shibboleth entity naming](https://shibboleth.atlassian.net/wiki/spaces/CONCEPT/pages/928645134)); the core shortcuts have not become universal federation support.
 - Unknown selectors, forms, proxy flows, MFA and university policies need manual steps or adapter work. Compatibility mode retains native controls; it cannot implement unknown protocols or create subscription access.
 
-Accurate preview description: **institution-neutral sign-in framework with independently maintained institution packs and native reference-manager handoff.** The newly separated institution port needs fresh live verification; historical bundled-engine evidence is kept with that project.
+Accurate preview description: **institution-neutral sign-in framework with independently maintained institution packs and native reference-manager handoff.** Current existing-profile and historical bundled-engine evidence are kept with the institution project; clean-session off-campus verification of the current port remains outstanding.
 
 Core and institution source/runtime artifacts are generated separately by `npm run release:projects`; see [release boundaries and publishing](releasing-projects.md). No public repositories or release destinations are configured by this command.

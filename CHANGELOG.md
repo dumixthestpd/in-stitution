@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.13.0
+
+- Fix repeated institution-settings saves by returning the worker's persisted revision and using it in the setup editor. Keep stale-editor protection and verify two consecutive saves in a real Chrome profile. The configured pack's CAS/attribute-release automation was enabled for the requested live test, followed by verified Nature and IOP publisher PDF captures in the existing profile.
+- Allow 30 seconds for a running Chrome profile's native debugging authorization and report actionable timeout guidance. Verify a real-profile runtime upgrade and a fresh Nature Communications OA PDF/text retrieval; institution-specific live-login limitations remain with the pack report.
+- Add an optional research MCP coordinator for pinned InstSci search/OA retrieval and capture in the existing institution-enabled browser. Retain the original metadata-only MCP server.
+- Add an internal extension control page restricted to start/status/stop, with sanitized state and no credential/configuration export. Bind article jobs to their browser instance and owned target.
+- Reuse InstSci's publisher candidates, native capture, PDF identity checks and text extraction. Replace cookie-copy HTTP transport with a bounded same-origin browser request, preserve browser preferences on attachment, and pause on login, challenges or unsupported capture.
+- Serialize article attempts across coordinator processes with a persistent 30-second cooldown after success/failure; retain Stop across calls, bounded cached text reads and no automatic batch retry.
+- Add isolated environment setup and document native reference-manager boundaries. Credit Rimagination/instsci (MIT); keep institution implementations separate.
+
+## 0.12.0
+
+- Add IOPscience and its two authentication brokers as the eleventh provider family. Use its published WAYFless entry with the selected institution's EntityID and original research URL, avoiding publisher menus and institution search.
+- Leave account pages, in-progress transactions and unsupported paths to the normal browser flow. Treat both IOP brokers as authentication pages so a return cannot complete prematurely. Limit IOP matching to its three declared hosts.
+- Cover institution selection, target/state preservation, broker classification and an installed-extension article round trip with fake accounts. Live entry checks reached university sign-in; full account authentication and subscription access remain unverified.
+- Keep independently versioned university return-site changes in their institution projects and include them in fresh setup builds.
+
 ## 0.11.2
 
 - Prepare independent public developer-preview repositories and download/support links. Remove workstation-specific setup paths and stale release claims from published guidance; preserve the original workspace's backup history locally.

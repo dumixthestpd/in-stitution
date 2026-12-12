@@ -95,6 +95,10 @@ function trustedPopup(sender) {
   return !sender.tab && sender.url === chrome.runtime.getURL("popup.html");
 }
 
+function trustedResearchPage(sender) {
+  return sender.id === chrome.runtime.id && sender.url === chrome.runtime.getURL("research.html") && sender.frameId === 0;
+}
+
 function trustedPackPage(sender) {
   return sender.url?.split("#")[0] === chrome.runtime.getURL("packs.html") && sender.frameId === 0;
 }
@@ -141,8 +145,11 @@ async function wake(tabId) {
 async function handle(message, sender) {
   await ready;
   const packPage = trustedPackPage(sender);
+  const researchPage = trustedResearchPage(sender);
+  if (["popup:state", "flow:start", "flow:stop"].includes(message.type) && !trustedPopup(sender) && !researchPage) throw new Error("Open the extension's sign-in controls.");
+  if (researchPage && !["popup:state", "flow:start", "flow:stop"].includes(message.type)) throw new Error("Research coordination supports sign-in start, status and stop only.");
   if (packPage && !["packs:state", "pack:preview", "pack:install", "pack:export", "pack:remove", "pack:select", "pack:runtime", "pack:configure", "pack:configure-save"].includes(message.type)) throw new Error("Use the extension popup for that setting.");
-  if (trustedPopup(sender) || packPage) {
+  if (trustedPopup(sender) || packPage || researchPage) {
     if (["pack:configure", "pack:configure-save"].includes(message.type)) {
       const pack = (await installedPacks()).find((item) => item.id === message.profileId && item.adapter?.apiVersion === 2);
       const profile = (await configuration()).profiles.find((item) => item.id === message.profileId);
@@ -152,7 +159,7 @@ async function handle(message, sender) {
         if (message.type === "pack:configure") return { ok: true, pack, config: data.config, revision: JSON.stringify(data.config) };
         if (message.digest !== pack.adapter.digest || message.revision !== JSON.stringify(data.config)) throw new Error("The pack or settings changed. Reopen its setup screen.");
         await chrome.storage.local.set({ [`packData:${pack.id}`]: { ...data, config: packJson(message.config) } });
-        return { ok: true };
+        return { ok: true, revision: JSON.stringify((await packData(pack.id)).config) };
       });
     }
     if (message.type === "packs:state") {
@@ -188,6 +195,10 @@ async function handle(message, sender) {
       const flow = await readFlow(tab.id);
       const config = await configuration();
       const profile = usableProfile(config.profiles.find((item) => item.id === config.selectedId));
+      if (researchPage) return { ok: true, institution: { id: profile.id, name: profile.shortName },
+        supported: !!Institution.providerFor(tab.url), researchPage: Institution.isResearchPage(tab.url),
+        provider: Institution.providerFor(tab.url)?.id || null,
+        flow: flow ? { active: Institution.isActive(flow) && Institution.isAllowedHop(tab.url, flow), phase: flow.phase, userStopped: !!flow.userStopped } : null };
       const credentials = await credentialsFor(profile);
       const origins = Institution.optionalOrigins(profile);
       const { referenceManager } = await chrome.storage.local.get("referenceManager");
@@ -437,7 +448,7 @@ async function handle(message, sender) {
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   // Journeys serialize per tab; both trusted settings pages share one queue.
   const configurationMessage = trustedPackPage(sender) || (trustedPopup(sender) && !["flow:start", "flow:stop", "popup:state"].includes(message?.type));
-  const key = configurationMessage ? "configuration" : sender.tab?.id ?? message?.tabId ?? "configuration";
+  const key = configurationMessage ? "configuration" : trustedResearchPage(sender) ? message?.tabId ?? "configuration" : sender.tab?.id ?? message?.tabId ?? "configuration";
   const task = serialized(key, () => handle(message || {}, sender));
   task.then(respond, (error) => respond({ ok: false, error: error.message }));
   return true;

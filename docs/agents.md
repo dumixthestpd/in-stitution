@@ -1,5 +1,7 @@
 # Agent search and native reference managers
 
+For coordinated InstSci full-text retrieval and institutional login, use the optional [research coordinator](research-coordinator.md). It has a separate setup/server and a persistent download scheduler; the server documented below remains metadata-only.
+
 ## MCP setup
 
 Run `node mcp/server.cjs` with Node.js 22 or later. The dependency-free server speaks MCP **2025-06-18** over stdio and opens no listening port. Configure your MCP client with:
@@ -35,4 +37,4 @@ Implementation follows the official [MCP transport](https://modelcontextprotocol
 
 There are no library-write, capture or PDF-download tools. Native reference managers own translators, collection selection and attachments. The v0.6.0 PDF helper is retired; reload existing article tabs after upgrading.
 
-Agent-controlled attachment retrieval must leave **at least 30 seconds between articles**, including retries, across every retrieval path. This release exposes no such automation because a reliable coordinated interface across native extensions has not been established. Manual native saves operate independently and are not rate-limited by in-stitution.
+Agent-controlled attachment retrieval must leave **at least 30 seconds between articles**, including retries, across every coordinated retrieval path. The default metadata server exposes no such automation. The optional InstSci coordinator supplies its own persistent scheduler and never writes to native reference libraries. Manual native saves operate independently and are not rate-limited by in-stitution.

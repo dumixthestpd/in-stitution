@@ -6,3 +6,5 @@ credentials.txt
 .env
 .env.*
 *.log
+__pycache__/
+.research/

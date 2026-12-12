@@ -6,6 +6,8 @@ A Chrome / Edge institutional sign-in companion for Zotero Connector, EndNote Cl
 
 **Release status: developer preview.** The core and institution packs are independent projects. Each institution maintainer owns its login implementation and verification. Start with [the setup guide](docs/getting-started.md) and [release assessment](docs/release-readiness.md).
 
+**Agent research:** the optional [InstSci coordinator](docs/research-coordinator.md) connects search/OA retrieval with institution-pack login and verified capture in the same browser. It enforces a shared minimum 30-second interval between article attempts and pauses for human verification; Zotero/EndNote retain native library capture.
+
 ![Extension popup](docs/popup-preview.png)
 
 ## Install and use
@@ -46,7 +48,9 @@ University implementations live in `extension/institutions/<institution-id>/`. E
 
 ## Shared research providers
 
-Adapters cover Web of Science / Clarivate, ScienceDirect / Scopus, Springer Nature / Nature, Wiley, IEEE Xplore, ACS, RSC, CNKI, Taylor & Francis, and JSTOR. CARSI and SeamlessAccess discovery are shared. The library subscription and publisher's current login UI determine actual availability.
+Adapters cover Web of Science / Clarivate, ScienceDirect / Scopus, Springer Nature / Nature, Wiley, IEEE Xplore, ACS, RSC, CNKI, Taylor & Francis, JSTOR, and IOPscience. CARSI and SeamlessAccess discovery are shared. The library subscription and publisher's current login UI determine actual availability.
+
+IOPscience uses the configured institution's EntityID to open its published direct institutional route from home, article, book and journal pages, preserving the target URL. The worker skips publisher menus and institution search; the browser retains the university login and publisher return. This requires an institution participating in IOP federated access. See [routing and verification](docs/live-browser-checks.md).
 
 ## Profiles, preferences, and privacy
 
